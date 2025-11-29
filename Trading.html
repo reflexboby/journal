@@ -1,0 +1,868 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Reflexboby's Journal</title>
+    <!-- Fallback Favicon -->
+    <link rel="icon" type="image/png" href="https://i.imgur.com/h27vbYP.jpeg">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <!-- Chart.js for Graphs -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        reflex: {
+                            DEFAULT: '#ed2474',
+                            50: '#fdf2f8',
+                            100: '#fce7f3',
+                            600: '#ed2474',
+                            700: '#be185d',
+                            800: '#9d174d',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+        
+        /* Print Styles */
+        @media print {
+            .no-print { display: none !important; }
+            body { background: white; height: auto; overflow: visible; }
+            .print-container { padding: 0; margin: 0; width: 100%; max-width: 100%; box-shadow: none; }
+            textarea, input, select { border: 1px solid #ddd; resize: none; overflow: hidden; background: white !important; -webkit-appearance: none; }
+            .trade-card { break-inside: avoid; page-break-inside: avoid; }
+            .page-break { page-break-before: always; }
+            #stats-view { display: block !important; } /* Allow printing stats if open */
+        }
+    </style>
+</head>
+<body class="bg-gray-50 h-screen flex flex-col md:flex-row overflow-hidden">
+
+    <!-- Sidebar / Week Selector -->
+    <aside class="w-full md:w-72 bg-white border-r border-gray-200 flex flex-col no-print z-10 shadow-sm relative">
+        <div class="p-4 border-b border-gray-100 bg-reflex text-white flex items-center gap-3">
+            <!-- Logo -->
+            <img src="https://i.imgur.com/h27vbYP.jpeg" class="w-10 h-10 rounded-full border-2 border-white/20 bg-white object-cover">
+            <div>
+                <h1 class="font-bold text-lg leading-tight">Reflexboby's</h1>
+                <p class="text-xs text-white/80">Trading Journal</p>
+            </div>
+        </div>
+
+        <!-- 468x60 Gift Banner Area -->
+        <div class="w-full bg-gray-100 border-b border-gray-200 overflow-hidden">
+            <!-- 
+                Using a responsive container. 
+                Original requested size: 468x60.
+                Since sidebar is ~288px wide, image will scale down but keep aspect ratio.
+                Replace src with your GIF URL.
+            -->
+            <img src="https://i.imgur.com/qG6GUJD.gif" class="w-full h-auto object-cover opacity-90 hover:opacity-100 transition">
+        </div>
+        
+        <div class="flex-1 overflow-y-auto p-2" id="week-list">
+            <!-- Overall Performance Tab -->
+            <button onclick="showOverallStats()" class="week-btn w-full text-left px-4 py-3 rounded-md text-sm mb-3 bg-gray-800 text-white hover:bg-gray-700 transition flex justify-between items-center group shadow-sm sticky top-0 z-20">
+                <span class="font-bold"><i class="fas fa-chart-pie mr-2"></i>Overall Performance</span>
+                <i class="fas fa-chevron-right text-xs"></i>
+            </button>
+            
+            <div class="border-t border-gray-200 my-2"></div>
+            
+            <!-- Weeks will be injected here via JS -->
+            <div id="dynamic-weeks"></div>
+        </div>
+
+        <!-- Add Next Week Button -->
+        <div class="p-2 border-t border-gray-100 bg-gray-50">
+             <button onclick="addNextWeek()" class="w-full py-2 px-4 mb-2 bg-white border border-gray-300 text-gray-700 rounded hover:bg-gray-50 transition text-sm font-medium">
+                <i class="fas fa-plus mr-2 text-reflex"></i> Add Next Week
+            </button>
+            <button onclick="window.print()" class="w-full py-2 px-4 bg-gray-800 text-white rounded hover:bg-gray-700 transition flex items-center justify-center gap-2">
+                <i class="fas fa-print"></i> Print / Save PDF
+            </button>
+        </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <main class="flex-1 overflow-y-auto relative bg-gray-50">
+        <div class="max-w-5xl mx-auto bg-white min-h-full shadow-lg print-container">
+            
+            <!-- VIEW: WEEKLY REVIEW (Default) -->
+            <div id="weekly-view">
+                <!-- Header -->
+                <div class="p-8 border-b border-gray-200">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <h2 class="text-3xl font-bold text-gray-900" id="current-week-title">Select a Week</h2>
+                            <p class="text-gray-500 mt-1">Reflexboby Performance Review</p>
+                        </div>
+                        <div class="text-right">
+                            <div id="save-status" class="text-sm text-green-600 font-medium opacity-0 transition-opacity">
+                                <i class="fas fa-check-circle"></i> Saved
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Pre-Req -->
+                    <div class="mt-6 bg-reflex-50 border border-reflex-100 rounded-lg p-4 flex items-start gap-3">
+                        <div class="pt-1 text-reflex-600"><i class="fas fa-info-circle"></i></div>
+                        <div>
+                            <h4 class="font-semibold text-reflex-800 text-sm uppercase tracking-wide">Pre-Review Requirement</h4>
+                            <p class="text-reflex-700 text-sm mt-1">Ensure you have journalled all of the week's trades (including screenshots for context) before proceeding.</p>
+                            <div class="mt-2 flex items-center gap-2">
+                                <input type="checkbox" id="prereq-check" class="w-4 h-4 text-reflex-600 rounded border-gray-300 focus:ring-reflex-500" onchange="saveData()">
+                                <label for="prereq-check" class="text-sm text-reflex-800 font-medium">I have completed my trade journal.</label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Form Content -->
+                <div class="p-8 space-y-10" id="form-container">
+
+                    <!-- Trade Log Section -->
+                    <section>
+                        <div class="flex flex-col md:flex-row md:items-center justify-between mb-4 border-b border-gray-100 pb-2 gap-4">
+                            <div class="flex items-center gap-2">
+                                <span class="bg-gray-900 text-white text-xs font-bold px-2 py-1 rounded">LOG</span>
+                                <h3 class="text-xl font-bold text-gray-800">Weekly Trade Log</h3>
+                            </div>
+                            <div class="flex items-center gap-4 bg-gray-50 px-3 py-2 rounded-lg border border-gray-200">
+                                <div class="text-xs font-mono text-gray-500 flex gap-3 border-r border-gray-300 pr-3">
+                                    <span class="text-green-600 font-bold"><span id="count-win">0</span> W</span>
+                                    <span class="text-red-600 font-bold"><span id="count-loss">0</span> L</span>
+                                    <span class="text-gray-600 font-bold"><span id="count-be">0</span> BE</span>
+                                </div>
+                                <div class="text-sm font-bold flex items-center gap-2">
+                                    <span class="text-gray-500 uppercase text-xs">Net PnL:</span>
+                                    <span id="total-pnl" class="text-gray-800">$0.00</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div id="trades-container" class="space-y-6">
+                            <!-- Trades will be injected here -->
+                        </div>
+
+                        <button onclick="addTrade()" class="mt-6 w-full py-3 border-2 border-dashed border-gray-300 rounded-lg text-gray-500 font-medium hover:border-reflex hover:text-reflex hover:bg-reflex-50 transition flex items-center justify-center gap-2 no-print">
+                            <i class="fas fa-plus"></i> Add New Trade
+                        </button>
+                    </section>
+                    
+                    <!-- Part I -->
+                    <section>
+                        <div class="flex items-center gap-2 mb-4 border-b border-gray-100 pb-2">
+                            <span class="bg-gray-900 text-white text-xs font-bold px-2 py-1 rounded">PART I</span>
+                            <h3 class="text-xl font-bold text-gray-800">General Reflection</h3>
+                        </div>
+                        
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <div class="bg-green-50 p-4 rounded-lg border border-green-100">
+                                <label class="block font-semibold text-green-900 mb-2">What worked well this week?</label>
+                                <textarea id="p1-worked" rows="6" class="w-full p-3 border border-green-200 rounded bg-white focus:outline-none focus:ring-2 focus:ring-green-500 text-sm" placeholder="List your wins and good executions..." oninput="saveData()"></textarea>
+                            </div>
+                            <div class="bg-red-50 p-4 rounded-lg border border-red-100">
+                                <label class="block font-semibold text-red-900 mb-2">What didn't work well?</label>
+                                <textarea id="p1-failed" rows="6" class="w-full p-3 border border-red-200 rounded bg-white focus:outline-none focus:ring-2 focus:ring-red-500 text-sm" placeholder="List errors, missed trades, or bad mental states..." oninput="saveData()"></textarea>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- Part II -->
+                    <section>
+                        <div class="flex items-center gap-2 mb-4 border-b border-gray-100 pb-2">
+                            <span class="bg-gray-900 text-white text-xs font-bold px-2 py-1 rounded">PART II</span>
+                            <h3 class="text-xl font-bold text-gray-800">Deep Dive Analysis</h3>
+                        </div>
+                        <p class="text-gray-500 italic mb-6">Consider the following questions to support your reflection above.</p>
+
+                        <div class="space-y-6">
+                            <!-- Market & Timing -->
+                            <div class="bg-gray-50 p-5 rounded-lg border border-gray-200">
+                                <h4 class="font-bold text-gray-700 mb-4 border-b border-gray-200 pb-2">Market & Timing</h4>
+                                <div class="space-y-4" id="section-market">
+                                    <!-- Generated via JS -->
+                                </div>
+                            </div>
+
+                            <!-- Execution -->
+                            <div class="bg-gray-50 p-5 rounded-lg border border-gray-200">
+                                <h4 class="font-bold text-gray-700 mb-4 border-b border-gray-200 pb-2">Execution (Entries & Exits)</h4>
+                                <div class="space-y-4" id="section-execution">
+                                    <!-- Generated via JS -->
+                                </div>
+                            </div>
+
+                            <!-- Risk -->
+                            <div class="bg-gray-50 p-5 rounded-lg border border-gray-200">
+                                <h4 class="font-bold text-gray-700 mb-4 border-b border-gray-200 pb-2">Risk Management</h4>
+                                <div class="space-y-4" id="section-risk">
+                                    <!-- Generated via JS -->
+                                </div>
+                            </div>
+
+                            <!-- Discipline -->
+                            <div class="bg-gray-50 p-5 rounded-lg border border-gray-200">
+                                <h4 class="font-bold text-gray-700 mb-4 border-b border-gray-200 pb-2">Discipline</h4>
+                                <div class="space-y-4" id="section-discipline">
+                                    <!-- Generated via JS -->
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- Part III -->
+                    <section>
+                        <div class="flex items-center gap-2 mb-4 border-b border-gray-100 pb-2">
+                            <span class="bg-gray-900 text-white text-xs font-bold px-2 py-1 rounded">PART III</span>
+                            <h3 class="text-xl font-bold text-gray-800">The Key Question</h3>
+                        </div>
+                        
+                        <div class="bg-indigo-50 border border-indigo-100 p-6 rounded-lg text-center mb-8">
+                            <p class="text-indigo-900 font-medium text-lg">Are your answers above familiar?</p>
+                            <p class="text-indigo-700 text-sm mt-1 italic">(e.g., Are these recurring themes where you haven't taken action?)</p>
+                            <div class="mt-4 flex justify-center gap-4">
+                                <label class="flex items-center gap-2 cursor-pointer bg-white px-4 py-2 rounded shadow-sm border border-indigo-100 hover:bg-indigo-50">
+                                    <input type="radio" name="familiar" value="yes" class="text-indigo-600" onchange="saveData()">
+                                    <span class="text-sm font-semibold text-indigo-900">Yes, sadly</span>
+                                </label>
+                                <label class="flex items-center gap-2 cursor-pointer bg-white px-4 py-2 rounded shadow-sm border border-indigo-100 hover:bg-indigo-50">
+                                    <input type="radio" name="familiar" value="no" class="text-indigo-600" onchange="saveData()">
+                                    <span class="text-sm font-semibold text-indigo-900">No, these are new</span>
+                                </label>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                            <!-- Recurring Problems -->
+                            <div class="border border-red-200 rounded-lg overflow-hidden">
+                                <div class="bg-red-50 p-3 border-b border-red-100">
+                                    <h4 class="font-bold text-red-800 flex items-center gap-2">
+                                        <span class="w-2 h-2 rounded-full bg-red-500"></span> For Recurring Problems
+                                    </h4>
+                                </div>
+                                <div class="p-4 space-y-4 bg-white">
+                                    <div>
+                                        <label class="text-xs font-bold text-gray-500 uppercase">1. What is the problem?</label>
+                                        <input type="text" id="rp-what" class="w-full mt-1 p-2 border border-gray-300 rounded text-sm focus:border-red-500 focus:ring-1 focus:ring-red-500 outline-none" oninput="saveData()">
+                                    </div>
+                                    <div>
+                                        <label class="text-xs font-bold text-gray-500 uppercase">2. Why do I have this problem?</label>
+                                        <input type="text" id="rp-why" class="w-full mt-1 p-2 border border-gray-300 rounded text-sm focus:border-red-500 focus:ring-1 focus:ring-red-500 outline-none" oninput="saveData()">
+                                    </div>
+                                    <div>
+                                        <label class="text-xs font-bold text-gray-500 uppercase">3. What is the solution?</label>
+                                        <input type="text" id="rp-sol" class="w-full mt-1 p-2 border border-gray-300 rounded text-sm focus:border-red-500 focus:ring-1 focus:ring-red-500 outline-none" oninput="saveData()">
+                                    </div>
+                                    <div>
+                                        <label class="text-xs font-bold text-gray-500 uppercase">4. How can I action it?</label>
+                                        <textarea id="rp-action" rows="2" class="w-full mt-1 p-2 border border-gray-300 rounded text-sm focus:border-red-500 focus:ring-1 focus:ring-red-500 outline-none" oninput="saveData()"></textarea>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Recurring Positives -->
+                            <div class="border border-green-200 rounded-lg overflow-hidden h-fit">
+                                <div class="bg-green-50 p-3 border-b border-green-100">
+                                    <h4 class="font-bold text-green-800 flex items-center gap-2">
+                                        <span class="w-2 h-2 rounded-full bg-green-500"></span> For Recurring Positives
+                                    </h4>
+                                </div>
+                                <div class="p-4 bg-white">
+                                    <label class="text-xs font-bold text-gray-500 uppercase">How could you do more of what worked?</label>
+                                    <textarea id="rp-positive" rows="8" class="w-full mt-1 p-2 border border-gray-300 rounded text-sm focus:border-green-500 focus:ring-1 focus:ring-green-500 outline-none" oninput="saveData()"></textarea>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- Part IV -->
+                    <section class="pb-8">
+                        <div class="flex items-center gap-2 mb-4 border-b border-gray-100 pb-2">
+                            <span class="bg-gray-900 text-white text-xs font-bold px-2 py-1 rounded">PART IV</span>
+                            <h3 class="text-xl font-bold text-gray-800">Weekly Task</h3>
+                        </div>
+                        
+                        <div class="bg-yellow-50 border border-yellow-200 rounded-lg p-5">
+                            <div class="flex gap-3 mb-3">
+                                <input type="checkbox" id="task-check" class="mt-1 w-5 h-5 text-yellow-600 rounded border-gray-300 focus:ring-yellow-500" onchange="saveData()">
+                                <div>
+                                    <label for="task-check" class="font-bold text-gray-800 block">Study the biggest move of the week across the market(s) you trade.</label>
+                                    <p class="text-sm text-gray-600 mt-1">Look closely: Can you see anything that would have caused you to catch it?</p>
+                                </div>
+                            </div>
+                            <textarea id="task-notes" rows="4" class="w-full p-3 border border-yellow-300 bg-yellow-50/50 rounded text-sm focus:outline-none focus:border-yellow-500 focus:bg-white transition-colors" placeholder="Notes on the big move..." oninput="saveData()"></textarea>
+                        </div>
+                    </section>
+                </div>
+            </div>
+
+            <!-- VIEW: OVERALL STATS (Hidden by default) -->
+            <div id="stats-view" class="hidden">
+                <div class="p-8 border-b border-gray-200 bg-gray-900 text-white">
+                    <h2 class="text-3xl font-bold">Overall Performance</h2>
+                    <p class="text-gray-400 mt-1">Lifetime Trading Statistics</p>
+                </div>
+                
+                <div class="p-8">
+                    <!-- Top Cards -->
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+                        <div class="bg-white p-6 rounded-xl border border-gray-200 shadow-sm">
+                            <p class="text-xs text-gray-500 font-bold uppercase">Total Net PnL</p>
+                            <h3 class="text-3xl font-bold mt-2" id="stats-total-pnl">$0.00</h3>
+                        </div>
+                        <div class="bg-white p-6 rounded-xl border border-gray-200 shadow-sm">
+                            <p class="text-xs text-gray-500 font-bold uppercase">Total Trades</p>
+                            <h3 class="text-3xl font-bold mt-2 text-gray-800" id="stats-total-trades">0</h3>
+                        </div>
+                        <div class="bg-white p-6 rounded-xl border border-gray-200 shadow-sm">
+                            <p class="text-xs text-gray-500 font-bold uppercase">Win Rate</p>
+                            <h3 class="text-3xl font-bold mt-2 text-blue-600" id="stats-win-rate">0%</h3>
+                        </div>
+                    </div>
+
+                    <!-- Chart -->
+                    <div class="bg-white p-6 rounded-xl border border-gray-200 shadow-sm">
+                        <h4 class="font-bold text-gray-800 mb-6">Cumulative PnL Growth</h4>
+                        <div class="relative h-80 w-full">
+                            <canvas id="pnlChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="p-8 border-t border-gray-200 bg-gray-50 text-center text-gray-400 text-sm">
+                Reflexboby Journal &bull; Data stored locally
+            </div>
+        </div>
+    </main>
+
+    <script>
+        // --- 1. CONFIG & STATE ---
+        let currentWeekId = null;
+        let generatedWeeks = 24; 
+        let pnlChartInstance = null;
+        
+        // Questions Config
+        const questions = {
+            market: [
+                "Was there a specific type of trade that did/didn't work well?",
+                "Was there a particular market that you did/didn't trade well?",
+                "Was there a particular day or time that you did/didn't trade well?"
+            ],
+            execution: [
+                "Did you enter trades too soon?",
+                "Did you enter trades too late?",
+                "Did you take profit too soon?",
+                "Did you take profit too late?",
+                "Did you miss any trades?"
+            ],
+            risk: [
+                "Were your stops too tight?",
+                "Did you take poor Risk/Reward trades?",
+                "Did you risk too much?",
+                "Did you risk too little?"
+            ],
+            discipline: [
+                "Did you deviate from your plan? If so, why? What was the outcome?"
+            ]
+        };
+
+        // --- 2. INITIALIZATION ---
+        document.addEventListener('DOMContentLoaded', () => {
+            const savedCount = localStorage.getItem('reflex_weeks_count');
+            if(savedCount) generatedWeeks = parseInt(savedCount);
+            
+            initWeekList();
+            renderDynamicQuestions();
+            
+            // Auto-select first week
+            const firstWeekBtn = document.querySelector('.week-btn-item');
+            if(firstWeekBtn) firstWeekBtn.click();
+        });
+
+        // --- 3. DYNAMIC RENDERING ---
+        
+        function initWeekList() {
+            const listContainer = document.getElementById('dynamic-weeks');
+            listContainer.innerHTML = ''; // Clear for redraw
+            
+            const startDate = new Date(); 
+            startDate.setDate(startDate.getDate() + (1 + 7 - startDate.getDay()) % 7);
+            
+            for (let i = 0; i < generatedWeeks; i++) {
+                const weekDate = new Date(startDate);
+                weekDate.setDate(startDate.getDate() + (i * 7));
+                
+                const dateStr = weekDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+                const idStr = weekDate.toISOString().split('T')[0];
+                
+                const btn = document.createElement('button');
+                btn.className = 'week-btn-item w-full text-left px-4 py-3 rounded-md text-sm mb-1 text-gray-600 hover:bg-reflex-50 hover:text-reflex transition flex justify-between items-center group';
+                btn.innerHTML = `
+                    <span class="font-medium">Week of ${dateStr}</span>
+                    <i class="fas fa-chevron-right opacity-0 group-hover:opacity-100 text-xs"></i>
+                `;
+                btn.dataset.id = idStr;
+                btn.dataset.display = dateStr;
+                btn.onclick = () => selectWeek(idStr, dateStr, btn);
+                
+                listContainer.appendChild(btn);
+            }
+        }
+        
+        function addNextWeek() {
+            generatedWeeks++;
+            localStorage.setItem('reflex_weeks_count', generatedWeeks);
+            initWeekList();
+            if(currentWeekId) {
+                const btn = document.querySelector(`button[data-id="${currentWeekId}"]`);
+                if(btn) {
+                    btn.classList.remove('text-gray-600');
+                    btn.classList.add('bg-reflex-50', 'text-reflex', 'font-semibold');
+                }
+            }
+        }
+
+        function renderDynamicQuestions() {
+            renderSection('section-market', questions.market, 'mkt');
+            renderSection('section-execution', questions.execution, 'exec');
+            renderSection('section-risk', questions.risk, 'risk');
+            renderSection('section-discipline', questions.discipline, 'disc');
+        }
+
+        function renderSection(containerId, qList, prefix) {
+            const container = document.getElementById(containerId);
+            qList.forEach((q, idx) => {
+                const id = `${prefix}-${idx}`;
+                const html = `
+                    <div class="grid grid-cols-1 gap-2">
+                        <label class="text-sm font-medium text-gray-700">${q}</label>
+                        <input type="text" id="${id}" class="w-full p-2 border border-gray-300 rounded text-sm focus:border-reflex focus:ring-1 focus:ring-reflex outline-none" placeholder="Notes..." oninput="saveData()">
+                    </div>
+                `;
+                container.innerHTML += html;
+            });
+        }
+
+        // --- 4. TRADE LOG LOGIC ---
+
+        function addTrade(data = null) {
+            const container = document.getElementById('trades-container');
+            const id = data ? data.id : Date.now();
+            
+            // Defaults
+            const token = data ? data.token : '';
+            const date = data ? data.date : '';
+            const size = data ? data.size : '';
+            const risk = data ? data.risk : '';
+            const chartUrl = data ? data.chartUrl : '';
+            const pnl = data ? data.pnl : '';
+            const outcome = data ? data.outcome : ''; 
+            const desc = data ? data.desc : '';
+
+            const div = document.createElement('div');
+            div.className = `trade-card bg-white p-6 rounded-xl border border-gray-200 relative group transition-colors shadow-sm`;
+            div.dataset.id = id;
+            div.innerHTML = `
+                <div class="flex flex-col gap-4">
+                    <!-- Top Row -->
+                    <div class="grid grid-cols-2 md:grid-cols-6 gap-3">
+                        <div class="col-span-1">
+                            <label class="text-[10px] uppercase font-bold text-gray-400">Token</label>
+                            <input type="text" class="trade-input w-full font-bold text-gray-800 bg-transparent border-b border-gray-200 focus:border-reflex outline-none text-sm" placeholder="BTC" value="${token}" data-field="token" oninput="saveData()">
+                        </div>
+                        <div class="col-span-1">
+                            <label class="text-[10px] uppercase font-bold text-gray-400">Date</label>
+                            <input type="date" class="trade-input w-full text-gray-600 bg-transparent border-b border-gray-200 focus:border-reflex outline-none text-sm" value="${date}" data-field="date" oninput="saveData()">
+                        </div>
+                        <div class="col-span-1">
+                            <label class="text-[10px] uppercase font-bold text-gray-400">Size</label>
+                            <input type="text" class="trade-input w-full text-gray-600 bg-transparent border-b border-gray-200 focus:border-reflex outline-none text-sm" placeholder="1.5 Lots" value="${size}" data-field="size" oninput="saveData()">
+                        </div>
+                        <div class="col-span-1">
+                            <label class="text-[10px] uppercase font-bold text-gray-400">Risk %</label>
+                            <input type="text" class="trade-input w-full text-gray-600 bg-transparent border-b border-gray-200 focus:border-reflex outline-none text-sm" placeholder="1%" value="${risk}" data-field="risk" oninput="saveData()">
+                        </div>
+                        <div class="col-span-1">
+                            <label class="text-[10px] uppercase font-bold text-gray-400">Outcome</label>
+                            <select class="trade-input w-full bg-transparent border-b border-gray-200 outline-none text-sm font-semibold cursor-pointer" data-field="outcome" onchange="updateTradeColor(this); saveData()">
+                                <option value="" ${outcome === '' ? 'selected' : ''}>-</option>
+                                <option value="win" ${outcome === 'win' ? 'selected' : ''} class="text-green-600 font-bold">Win</option>
+                                <option value="loss" ${outcome === 'loss' ? 'selected' : ''} class="text-red-600 font-bold">Loss</option>
+                                <option value="be" ${outcome === 'be' ? 'selected' : ''} class="text-gray-600 font-bold">BE</option>
+                            </select>
+                        </div>
+                        <div class="col-span-1">
+                            <label class="text-[10px] uppercase font-bold text-gray-400">PnL ($)</label>
+                            <input type="number" step="0.01" class="trade-input w-full font-bold bg-transparent border-b border-gray-200 focus:border-reflex outline-none text-sm transition-colors" placeholder="0.00" value="${pnl}" data-field="pnl" oninput="saveData(); updateTradeColor(this)">
+                        </div>
+                    </div>
+                    
+                    <!-- Middle Row -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div class="flex flex-col">
+                            <label class="text-[10px] uppercase font-bold text-gray-400">Chart Link</label>
+                            <input type="text" class="trade-input w-full text-gray-600 bg-gray-50/50 p-2 rounded border border-gray-200 focus:border-reflex focus:bg-white outline-none text-xs" placeholder="Paste image link here" value="${chartUrl}" data-field="chartUrl" oninput="renderChartPreview(this); saveData()">
+                            <div class="chart-preview mt-2 hidden rounded overflow-hidden border border-gray-200"></div>
+                        </div>
+                        <div class="flex flex-col h-full">
+                            <label class="text-[10px] uppercase font-bold text-gray-400">Description / Review</label>
+                            <textarea class="trade-input w-full flex-1 min-h-[100px] p-2 bg-gray-50/50 border border-gray-200 rounded text-sm focus:bg-white focus:border-reflex outline-none resize-none" placeholder="Execution notes..." data-field="desc" oninput="saveData()">${desc}</textarea>
+                        </div>
+                    </div>
+                </div>
+                
+                <button onclick="deleteTrade(this)" class="absolute top-2 right-2 text-gray-300 hover:text-red-500 opacity-0 group-hover:opacity-100 transition no-print">
+                    <i class="fas fa-trash-alt"></i>
+                </button>
+            `;
+            
+            container.appendChild(div);
+            
+            const chartInput = div.querySelector('input[data-field="chartUrl"]');
+            renderChartPreview(chartInput);
+            
+            const select = div.querySelector('select');
+            updateTradeColor(select);
+        }
+
+        function renderChartPreview(input) {
+            const url = input.value.trim();
+            const container = input.nextElementSibling;
+            
+            if (!url) {
+                container.innerHTML = '';
+                container.classList.add('hidden');
+                return;
+            }
+
+            container.classList.remove('hidden');
+            container.innerHTML = `<img src="${url}" class="w-full h-auto object-contain" onerror="this.parentElement.innerHTML='<div class=\'text-xs text-red-400 p-2\'>Image not found</div>'">`;
+        }
+
+        function updateTradeColor(element) {
+            const card = element.closest('.trade-card');
+            const outcomeSelect = card.querySelector('select[data-field="outcome"]');
+            const pnlInput = card.querySelector('input[data-field="pnl"]');
+            
+            const val = outcomeSelect.value;
+            
+            // Reset
+            card.classList.remove('bg-green-50', 'border-green-200', 'bg-red-50', 'border-red-200', 'bg-gray-50', 'border-gray-300', 'bg-white', 'border-gray-200');
+            pnlInput.classList.remove('text-green-600', 'text-red-600', 'text-gray-600', 'text-gray-800');
+
+            if (val === 'win') {
+                card.classList.add('bg-green-50', 'border-green-200');
+                pnlInput.classList.add('text-green-600');
+            } else if (val === 'loss') {
+                card.classList.add('bg-red-50', 'border-red-200');
+                pnlInput.classList.add('text-red-600');
+            } else if (val === 'be') {
+                card.classList.add('bg-gray-50', 'border-gray-300');
+                pnlInput.classList.add('text-gray-600');
+            } else {
+                card.classList.add('bg-white', 'border-gray-200');
+                pnlInput.classList.add('text-gray-800');
+            }
+            
+            updateTradeStats();
+        }
+
+        function deleteTrade(btn) {
+            if(confirm('Delete this trade log?')) {
+                btn.closest('.trade-card').remove();
+                saveData();
+                updateTradeStats();
+            }
+        }
+
+        function updateTradeStats() {
+            const trades = document.querySelectorAll('.trade-card');
+            let w = 0, l = 0, be = 0;
+            let totalPnL = 0.0;
+            
+            trades.forEach(t => {
+                const val = t.querySelector('select[data-field="outcome"]').value;
+                if(val === 'win') w++;
+                if(val === 'loss') l++;
+                if(val === 'be') be++;
+
+                const pnlVal = parseFloat(t.querySelector('input[data-field="pnl"]').value);
+                if (!isNaN(pnlVal)) {
+                    totalPnL += pnlVal;
+                }
+            });
+
+            document.getElementById('count-win').innerText = w;
+            document.getElementById('count-loss').innerText = l;
+            document.getElementById('count-be').innerText = be;
+            
+            const pnlEl = document.getElementById('total-pnl');
+            pnlEl.innerText = '$' + totalPnL.toFixed(2);
+            pnlEl.className = 'font-bold ' + (totalPnL > 0 ? 'text-green-600' : (totalPnL < 0 ? 'text-red-600' : 'text-gray-800'));
+        }
+
+
+        // --- 5. LOGIC & STORAGE ---
+
+        function selectWeek(id, dateStr, btnElement) {
+            // Hide Stats, Show Weekly
+            document.getElementById('stats-view').classList.add('hidden');
+            document.getElementById('weekly-view').classList.remove('hidden');
+
+            // UI Updates
+            document.querySelectorAll('.week-btn-item').forEach(b => {
+                b.classList.remove('bg-reflex-50', 'text-reflex', 'font-semibold');
+                b.classList.add('text-gray-600');
+            });
+            
+            // Remove active style from stats button
+            // (stats button uses bg-gray-800 by default, so we don't really change it, just logic flow)
+            
+            btnElement.classList.remove('text-gray-600');
+            btnElement.classList.add('bg-reflex-50', 'text-reflex', 'font-semibold');
+            
+            document.getElementById('current-week-title').innerText = `Review: ${dateStr}`;
+            
+            currentWeekId = id;
+            loadData(id);
+        }
+        
+        // NEW: Overall Stats Functionality
+        function showOverallStats() {
+            // UI Toggle
+            document.getElementById('weekly-view').classList.add('hidden');
+            document.getElementById('stats-view').classList.remove('hidden');
+            
+            // Unselect weekly buttons
+            document.querySelectorAll('.week-btn-item').forEach(b => {
+                b.classList.remove('bg-reflex-50', 'text-reflex', 'font-semibold');
+                b.classList.add('text-gray-600');
+            });
+
+            // Gather Data
+            const weeksData = [];
+            let totalPnL = 0;
+            let wins = 0;
+            let totalTrades = 0;
+            
+            // Scan through all weeks
+            Object.keys(localStorage).forEach(key => {
+                // Support both old and new keys for compatibility
+                if (key.startsWith('reflex_review_') || key.startsWith('trading_review_')) {
+                    const data = JSON.parse(localStorage.getItem(key));
+                    if (data.trades && Array.isArray(data.trades)) {
+                        let weekPnL = 0;
+                        data.trades.forEach(t => {
+                            totalTrades++;
+                            if (t.outcome === 'win') wins++;
+                            
+                            const val = parseFloat(t.pnl);
+                            if (!isNaN(val)) {
+                                weekPnL += val;
+                                totalPnL += val;
+                            }
+                        });
+                        
+                        // Extract date from key for sorting
+                        const dateId = key.split('_').pop();
+                        weeksData.push({
+                            date: dateId, 
+                            pnl: weekPnL,
+                            cumulative: 0 // calc later
+                        });
+                    }
+                }
+            });
+            
+            // Sort by Date
+            weeksData.sort((a,b) => new Date(a.date) - new Date(b.date));
+            
+            // Calculate Cumulative PnL Curve
+            let runningTotal = 0;
+            const chartLabels = [];
+            const chartData = [];
+            
+            weeksData.forEach(w => {
+                runningTotal += w.pnl;
+                chartLabels.push(w.date);
+                chartData.push(runningTotal);
+            });
+            
+            // Update Stats DOM
+            const pnlEl = document.getElementById('stats-total-pnl');
+            pnlEl.innerText = '$' + totalPnL.toFixed(2);
+            pnlEl.className = 'text-3xl font-bold mt-2 ' + (totalPnL >= 0 ? 'text-green-600' : 'text-red-600');
+            
+            document.getElementById('stats-total-trades').innerText = totalTrades;
+            
+            const winRate = totalTrades > 0 ? ((wins / totalTrades) * 100).toFixed(1) : 0;
+            document.getElementById('stats-win-rate').innerText = winRate + '%';
+            
+            // Render Chart
+            renderChart(chartLabels, chartData);
+        }
+        
+        function renderChart(labels, dataPoints) {
+            const ctx = document.getElementById('pnlChart').getContext('2d');
+            
+            if (pnlChartInstance) {
+                pnlChartInstance.destroy();
+            }
+            
+            pnlChartInstance = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Cumulative PnL ($)',
+                        data: dataPoints,
+                        borderColor: '#ed2474',
+                        backgroundColor: 'rgba(237, 36, 116, 0.1)',
+                        borderWidth: 2,
+                        fill: true,
+                        tension: 0.3,
+                        pointBackgroundColor: '#fff',
+                        pointBorderColor: '#ed2474',
+                        pointRadius: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    return 'PnL: $' + context.parsed.y.toFixed(2);
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: false,
+                            grid: { color: '#f3f4f6' },
+                            ticks: {
+                                callback: function(value) { return '$' + value; }
+                            }
+                        },
+                        x: {
+                            grid: { display: false }
+                        }
+                    }
+                }
+            });
+        }
+
+        function saveData() {
+            if (!currentWeekId) return;
+
+            const data = {};
+            
+            data['prereq'] = document.getElementById('prereq-check').checked;
+            data['task'] = document.getElementById('task-check').checked;
+            
+            ['p1-worked', 'p1-failed', 'rp-what', 'rp-why', 'rp-sol', 'rp-action', 'rp-positive', 'task-notes'].forEach(id => {
+                const el = document.getElementById(id);
+                if(el) data[id] = el.value;
+            });
+
+            const familiarYes = document.querySelector('input[name="familiar"][value="yes"]');
+            const familiarNo = document.querySelector('input[name="familiar"][value="no"]');
+            if (familiarYes.checked) data['familiar'] = 'yes';
+            else if (familiarNo.checked) data['familiar'] = 'no';
+            
+            ['mkt', 'exec', 'risk', 'disc'].forEach((prefix) => {
+                let list = [];
+                if(prefix === 'mkt') list = questions.market;
+                if(prefix === 'exec') list = questions.execution;
+                if(prefix === 'risk') list = questions.risk;
+                if(prefix === 'disc') list = questions.discipline;
+                
+                list.forEach((_, qIdx) => {
+                    const el = document.getElementById(`${prefix}-${qIdx}`);
+                    if(el) data[`${prefix}-${qIdx}`] = el.value;
+                });
+            });
+
+            const trades = [];
+            document.querySelectorAll('.trade-card').forEach(card => {
+                const tData = { id: card.dataset.id };
+                card.querySelectorAll('.trade-input').forEach(input => {
+                    tData[input.dataset.field] = input.value;
+                });
+                trades.push(tData);
+            });
+            data['trades'] = trades;
+
+            localStorage.setItem(`reflex_review_${currentWeekId}`, JSON.stringify(data));
+            
+            const status = document.getElementById('save-status');
+            status.style.opacity = '1';
+            setTimeout(() => { status.style.opacity = '0'; }, 2000);
+            
+            updateTradeStats();
+        }
+
+        function loadData(id) {
+            document.querySelectorAll('input[type="text"]:not(.trade-input), textarea:not(.trade-input)').forEach(el => el.value = '');
+            document.querySelectorAll('input[type="checkbox"], input[type="radio"]').forEach(el => el.checked = false);
+            
+            document.getElementById('trades-container').innerHTML = '';
+
+            let stored = localStorage.getItem(`reflex_review_${id}`);
+            if(!stored) {
+                 stored = localStorage.getItem(`trading_review_${id}`);
+            }
+
+            if (!stored) {
+                updateTradeStats();
+                return;
+            }
+
+            const data = JSON.parse(stored);
+
+            if (data.trades && Array.isArray(data.trades)) {
+                data.trades.forEach(t => addTrade(t));
+            }
+
+            if(data['prereq']) document.getElementById('prereq-check').checked = true;
+            if(data['task']) document.getElementById('task-check').checked = true;
+            
+            ['p1-worked', 'p1-failed', 'rp-what', 'rp-why', 'rp-sol', 'rp-action', 'rp-positive', 'task-notes'].forEach(key => {
+                if(data[key]) document.getElementById(key).value = data[key];
+            });
+
+            if(data['familiar'] === 'yes') document.querySelector('input[name="familiar"][value="yes"]').checked = true;
+            if(data['familiar'] === 'no') document.querySelector('input[name="familiar"][value="no"]').checked = true;
+
+            ['mkt', 'exec', 'risk', 'disc'].forEach((prefix) => {
+                let list = [];
+                if(prefix === 'mkt') list = questions.market;
+                if(prefix === 'exec') list = questions.execution;
+                if(prefix === 'risk') list = questions.risk;
+                if(prefix === 'disc') list = questions.discipline;
+                
+                list.forEach((_, qIdx) => {
+                    const key = `${prefix}-${qIdx}`;
+                    if(data[key]) document.getElementById(key).value = data[key];
+                });
+            });
+            
+            updateTradeStats();
+        }
+    </script>
+</body>
+</html>
